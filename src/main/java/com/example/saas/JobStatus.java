@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 public enum JobStatus {
     QUEUED,

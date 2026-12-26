@@ -1,5 +1,7 @@
-package com.example.kafkademo;
+package com.example.saas;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -35,10 +37,14 @@ class JobControllerUploadTest {
                 "user-123",
                 "TXT_TO_PDF",
                 JobStatus.QUEUED,
+                "notes.txt",
+                "text/plain",
+                null,
+                null,
                 null,
                 Instant.now());
 
-        when(jobService.createJob(anyString(), anyString(), anyString())).thenReturn(response);
+        when(jobService.createJob(anyString(), any(java.io.InputStream.class), anyLong(), anyString(), anyString(), anyString())).thenReturn(response);
 
         MockMultipartFile file = new MockMultipartFile(
                 "file",

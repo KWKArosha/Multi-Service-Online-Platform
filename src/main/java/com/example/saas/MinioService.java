@@ -1,6 +1,9 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import io.minio.GetObjectArgs;
+import io.minio.BucketExistsArgs;
+import io.minio.MakeBucketArgs;
+import io.minio.PutObjectArgs;
 import io.minio.MinioClient;
 import java.io.InputStream;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +29,26 @@ public class MinioService {
 
     public String getBucket() {
         return bucket;
+    }
+
+    public void putObject(String objectName, byte[] data, String contentType) {
+        putObject(objectName, new java.io.ByteArrayInputStream(data), data.length, contentType);
+    }
+
+    public void putObject(String objectName, InputStream data, long size, String contentType) {
+        try {
+            if (!minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucket).build())) {
+                minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+            }
+            minioClient.putObject(PutObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(objectName)
+                    .stream(data, size, -1)
+                    .contentType(contentType)
+                    .build());
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to store MinIO object=" + objectName, e);
+        }
     }
 
     public InputStream getObject(String objectName) {

@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -7,13 +7,14 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "jobs")
+@Table(name = "jobs", indexes = @Index(name = "idx_jobs_queue", columnList = "status, job_type, created_at"))
 public class Job {
 
     @Id
@@ -27,8 +28,14 @@ public class Job {
     @Column(name = "user_id", nullable = false)
     private String userId;
 
-    @Column(name = "input_text", nullable = false, columnDefinition = "TEXT")
-    private String inputText;
+    @Column(name = "input_location")
+    private String inputLocation;
+
+    @Column(name = "input_file_name")
+    private String inputFileName;
+
+    @Column(name = "input_content_type")
+    private String inputContentType;
 
     @Column(name = "job_type", nullable = false)
     private String jobType;
@@ -42,6 +49,12 @@ public class Job {
 
     @Column(name = "output_location")
     private String outputLocation;
+
+    @Column(name = "output_content_type")
+    private String outputContentType;
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
 
     @PrePersist
     public void prePersist() {
@@ -80,13 +93,25 @@ public class Job {
         this.userId = userId;
     }
 
-    public String getInputText() {
-        return inputText;
+    public String getInputLocation() {
+        return inputLocation;
     }
 
-    public void setInputText(String inputText) {
-        this.inputText = inputText;
+    public void setInputLocation(String inputLocation) {
+        this.inputLocation = inputLocation;
     }
+
+    public String getInputFileName() { return inputFileName; }
+
+    public void setInputFileName(String inputFileName) { this.inputFileName = inputFileName; }
+
+    public String getInputContentType() { return inputContentType; }
+
+    public void setInputContentType(String inputContentType) { this.inputContentType = inputContentType; }
+
+    public String getErrorMessage() { return errorMessage; }
+
+    public void setErrorMessage(String errorMessage) { this.errorMessage = errorMessage; }
 
     public String getJobType() {
         return jobType;
@@ -119,4 +144,8 @@ public class Job {
     public void setOutputLocation(String outputLocation) {
         this.outputLocation = outputLocation;
     }
+
+    public String getOutputContentType() { return outputContentType; }
+
+    public void setOutputContentType(String outputContentType) { this.outputContentType = outputContentType; }
 }

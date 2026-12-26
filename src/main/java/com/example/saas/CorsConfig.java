@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

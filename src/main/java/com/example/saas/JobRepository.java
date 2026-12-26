@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

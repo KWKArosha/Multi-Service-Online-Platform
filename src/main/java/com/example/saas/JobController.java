@@ -1,9 +1,9 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import jakarta.validation.Valid;
 import java.util.Optional;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
 import java.util.Map;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
@@ -38,7 +38,7 @@ public class JobController {
     }
 
     @PostMapping(value = "/jobs/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<JobResponse> uploadTextFile(
+    public ResponseEntity<JobResponse> uploadFile(
             @RequestParam("userId") String userId,
             @RequestParam(value = "jobType", required = false) String jobType,
             @RequestParam("file") MultipartFile file) throws IOException {
@@ -47,9 +47,12 @@ public class JobController {
             return ResponseEntity.badRequest().build();
         }
 
-        String content = new String(file.getBytes(), StandardCharsets.UTF_8);
         String resolvedJobType = (jobType == null || jobType.isBlank()) ? "TXT_TO_PDF" : jobType;
-        JobResponse response = jobService.createJob(userId, content, resolvedJobType);
+        String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
+        JobResponse response;
+        try (InputStream input = file.getInputStream()) {
+            response = jobService.createJob(userId, input, file.getSize(), file.getOriginalFilename(), contentType, resolvedJobType);
+        }
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 
@@ -66,10 +69,11 @@ public class JobController {
         }
 
         String objectName = outputLocation.replace("minio://" + minioService.getBucket() + "/", "");
+        String fileName = objectName.substring(objectName.lastIndexOf('/') + 1);
         String downloadUrl = "/api/jobs/" + jobId + "/file";
         return ResponseEntity.ok(Map.of(
                 "url", downloadUrl,
-                "fileName", objectName,
+                "fileName", fileName,
                 "jobId", jobId));
     }
 
@@ -81,11 +85,14 @@ public class JobController {
         }
 
         String objectName = job.get().getOutputLocation().replace("minio://" + minioService.getBucket() + "/", "");
-        String contentType = objectName.endsWith(".png") ? "image/png" : "application/pdf";
+        String contentType = job.get().getOutputContentType() == null
+                ? (objectName.endsWith(".png") ? "image/png" : "application/pdf")
+                : job.get().getOutputContentType();
+        String fileName = objectName.substring(objectName.lastIndexOf('/') + 1);
         Resource resource = new InputStreamResource(minioService.getObject(objectName));
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header("Content-Disposition", "attachment; filename=\"" + objectName + "\"")
+                .header("Content-Disposition", "attachment; filename=\"" + fileName + "\"")
                 .body(resource);
     }
 

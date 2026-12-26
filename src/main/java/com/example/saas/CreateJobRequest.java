@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import jakarta.validation.constraints.NotBlank;
 

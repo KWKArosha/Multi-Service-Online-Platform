@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import java.time.Instant;
 
@@ -7,7 +7,11 @@ public record JobResponse(
         String userId,
         String jobType,
         JobStatus status,
+        String inputFileName,
+        String inputContentType,
         String outputLocation,
+        String outputContentType,
+        String errorMessage,
         Instant createdAt) {
 
     public static JobResponse from(Job job) {
@@ -16,7 +20,11 @@ public record JobResponse(
                 job.getUserId(),
                 job.getJobType(),
                 job.getStatus(),
+                job.getInputFileName(),
+                job.getInputContentType(),
                 job.getOutputLocation(),
+                job.getOutputContentType(),
+                job.getErrorMessage(),
                 job.getCreatedAt());
     }
 }

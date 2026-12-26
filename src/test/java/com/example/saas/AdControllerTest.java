@@ -1,4 +1,4 @@
-package com.example.kafkademo;
+package com.example.saas;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
