@@ -40,6 +40,9 @@ public class Job {
     @Column(name = "job_type", nullable = false)
     private String jobType;
 
+    @Column(name = "processing_option")
+    private String processingOption;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private JobStatus status;
@@ -120,6 +123,10 @@ public class Job {
     public void setJobType(String jobType) {
         this.jobType = jobType;
     }
+
+    public String getProcessingOption() { return processingOption; }
+
+    public void setProcessingOption(String processingOption) { this.processingOption = processingOption; }
 
     public JobStatus getStatus() {
         return status;

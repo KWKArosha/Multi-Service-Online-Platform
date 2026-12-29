@@ -36,6 +36,7 @@ class JobControllerUploadTest {
                 "job-123",
                 "user-123",
                 "TXT_TO_PDF",
+                null,
                 JobStatus.QUEUED,
                 "notes.txt",
                 "text/plain",
@@ -44,7 +45,7 @@ class JobControllerUploadTest {
                 null,
                 Instant.now());
 
-        when(jobService.createJob(anyString(), any(java.io.InputStream.class), anyLong(), anyString(), anyString(), anyString())).thenReturn(response);
+        when(jobService.createJob(anyString(), any(java.io.InputStream.class), anyLong(), anyString(), anyString(), anyString(), any())).thenReturn(response);
 
         MockMultipartFile file = new MockMultipartFile(
                 "file",

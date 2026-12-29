@@ -6,6 +6,8 @@ import './App.css'
 function App() {
   const [mode, setMode] = useState('pdf')
   const [selectedFile, setSelectedFile] = useState(null)
+  const [videoInfo, setVideoInfo] = useState(null)
+  const [compressionOption, setCompressionOption] = useState('balanced')
   const [barcodeInput, setBarcodeInput] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
@@ -43,7 +45,7 @@ function App() {
         }
 
         if (data.status === 'FAILED') {
-          setError(mode === 'pdf' ? 'The PDF conversion failed. Please try again with a different file.' : 'The barcode generation failed. Please try another value.')
+          setError(mode === 'pdf' ? 'The PDF conversion failed. Please try again with a different file.' : mode === 'video' ? (data.errorMessage || 'Video compression failed.') : 'The barcode generation failed. Please try another value.')
           setIsPolling(false)
           return
         }
@@ -86,6 +88,8 @@ function App() {
     setError('')
     setDownloadUrl('')
     setJob(null)
+    setSelectedFile(null)
+    setVideoInfo(null)
     jobIdRef.current = null
     setIsPolling(false)
   }
@@ -103,8 +107,12 @@ function App() {
       return
     }
 
-    if (!file.name.toLowerCase().endsWith('.txt')) {
+    if (mode === 'pdf' && !file.name.toLowerCase().endsWith('.txt')) {
       setError('Please select a .txt file.')
+      return
+    }
+    if (mode === 'video' && !file.type.startsWith('video/')) {
+      setError('Please select a video file.')
       return
     }
 
@@ -112,11 +120,23 @@ function App() {
     setError('')
     setDownloadUrl('')
     setJob(null)
+    setVideoInfo(null)
+    if (mode === 'video') {
+      const url = URL.createObjectURL(file)
+      const probe = document.createElement('video')
+      probe.preload = 'metadata'
+      probe.onloadedmetadata = () => {
+        setVideoInfo({ duration: probe.duration, width: probe.videoWidth, height: probe.videoHeight })
+        URL.revokeObjectURL(url)
+      }
+      probe.onerror = () => URL.revokeObjectURL(url)
+      probe.src = url
+    }
   }
 
   const handleUpload = async () => {
     if (!selectedFile) {
-      setError('Choose a text file before uploading.')
+      setError(mode === 'video' ? 'Choose a video file before uploading.' : 'Choose a text file before uploading.')
       return
     }
 
@@ -126,7 +146,8 @@ function App() {
     try {
       const formData = new FormData()
       formData.append('userId', 'demo-user')
-      formData.append('jobType', 'TXT_TO_PDF')
+      formData.append('jobType', mode === 'video' ? 'VIDEO_COMPRESS' : 'TXT_TO_PDF')
+      if (mode === 'video') formData.append('processingOption', compressionOption)
       formData.append('file', selectedFile)
 
       const response = await fetch(`${API_BASE_URL}/api/jobs/upload`, {
@@ -203,7 +224,7 @@ function App() {
     link.href = result.url
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
-    const fileName = result.fileName || (mode === 'pdf' ? 'converted.pdf' : 'barcode.png')
+    const fileName = result.fileName || (mode === 'pdf' ? 'converted.pdf' : mode === 'video' ? 'compressed.mp4' : 'barcode.png')
     link.download = fileName
     document.body.appendChild(link)
     link.click()
@@ -211,11 +232,17 @@ function App() {
   }
 
   const isPdfMode = mode === 'pdf'
+  const estimate = (factor) => {
+    if (!videoInfo?.duration) return 'Estimate unavailable until video metadata loads'
+    const pixels = (videoInfo.width * videoInfo.height) / (1280 * 720)
+    const seconds = Math.max(5, videoInfo.duration * Math.max(0.25, pixels) * factor)
+    return `About ${seconds < 60 ? `${Math.ceil(seconds)} sec` : `${Math.ceil(seconds / 60)} min`}`
+  }
 
   return (
     <main className="app-shell">
       <section className="upload-panel">
-        <div className="mode-switcher" aria-label="Choose a generator type">
+        <div className="mode-switcher" aria-label="Choose a service type">
           <button
             type="button"
             className={isPdfMode ? 'mode-button active' : 'mode-button'}
@@ -225,17 +252,20 @@ function App() {
           </button>
           <button
             type="button"
-            className={!isPdfMode ? 'mode-button active' : 'mode-button'}
+            className={mode === 'barcode' ? 'mode-button active' : 'mode-button'}
             onClick={() => handleModeChange('barcode')}
           >
             Generate Barcode
           </button>
+          <button type="button" className={mode === 'video' ? 'mode-button active' : 'mode-button'} onClick={() => handleModeChange('video')}>
+            Compress Video
+          </button>
         </div>
 
-        <p className="eyebrow">{isPdfMode ? 'TXT to PDF' : 'Barcode generator'}</p>
-        <h1>{isPdfMode ? 'Convert your text file into a PDF' : 'Create a barcode from text or a URL'}</h1>
+        <p className="eyebrow">{isPdfMode ? 'TXT to PDF' : mode === 'video' ? 'Video compression' : 'Barcode generator'}</p>
+        <h1>{isPdfMode ? 'Convert your text file into a PDF' : mode === 'video' ? 'Choose how to compress your video' : 'Create a barcode from text or a URL'}</h1>
 
-        {isPdfMode ? (
+        {mode !== 'barcode' ? (
           <>
             <label
               className={`dropzone ${isDragging ? 'dragging' : ''}`}
@@ -253,16 +283,32 @@ function App() {
             >
               <input
                 type="file"
-                accept=".txt,text/plain"
+                accept={mode === 'video' ? 'video/*' : '.txt,text/plain'}
                 onChange={(event) => handleFileSelection(event.target.files?.[0])}
               />
               <span className="dropzone-icon">⬆</span>
-              <strong>{selectedFile ? selectedFile.name : 'Drag and drop a .txt file here'}</strong>
+              <strong>{selectedFile ? selectedFile.name : mode === 'video' ? 'Choose or drop a video file' : 'Drag and drop a .txt file here'}</strong>
               <small>or click to choose a file</small>
             </label>
 
+            {mode === 'video' && selectedFile && <div className="compression-options">
+              {[
+                ['balanced', 'Reduce quality and size', 'Smaller file, visibly lower quality', 1.1],
+                ['quality', 'Preserve quality as much as possible', 'High quality, slower encode', 2.8],
+                ['lossless', 'Lossless compression', 'Preserves decoded video exactly; output may be larger', 5],
+                ['lossy', 'Lossy compression', 'Good size reduction with some quality loss', 0.8],
+                ...(videoInfo?.height > 720 ? [['720p', 'Reduce resolution to 720p', 'Downscale video to at most 720p', 1.2]] : []),
+                ...(videoInfo?.height > 480 ? [['480p', 'Reduce resolution to 480p', 'Downscale video to at most 480p', 0.8]] : []),
+                ...(videoInfo?.height > 400 ? [['400p', 'Reduce resolution to 400p', 'Downscale video to at most 400p', 0.65]] : []),
+              ].map(([value, title, detail, factor]) => <label className="compression-option" key={value}>
+                <input type="radio" name="compression-option" value={value} checked={compressionOption === value} onChange={() => setCompressionOption(value)} />
+                <span><strong>{title}</strong><small>{detail} · Estimated time: {estimate(factor)}</small></span>
+              </label>)}
+              {videoInfo && <small>Source: {videoInfo.width}×{videoInfo.height}, {Math.ceil(videoInfo.duration)} seconds, {(selectedFile.size / 1024 / 1024).toFixed(1)} MB. Estimates vary with hardware and codec.</small>}
+            </div>}
+
             <button type="button" className="primary-button" onClick={handleUpload} disabled={!selectedFile || isUploading}>
-              {isUploading ? 'Uploading...' : 'Upload and convert'}
+              {isUploading ? 'Uploading...' : mode === 'video' ? 'Upload and compress' : 'Upload and convert'}
             </button>
           </>
         ) : (
@@ -301,7 +347,7 @@ function App() {
 
         {job?.status === 'COMPLETED' && (
           <button type="button" className="download-button" onClick={handleDownload}>
-            {isPdfMode ? 'Download PDF' : 'Download barcode image'}
+            {isPdfMode ? 'Download PDF' : mode === 'video' ? 'Download compressed video' : 'Download barcode image'}
           </button>
         )}
 

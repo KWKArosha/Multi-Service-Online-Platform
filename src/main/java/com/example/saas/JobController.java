@@ -41,6 +41,7 @@ public class JobController {
     public ResponseEntity<JobResponse> uploadFile(
             @RequestParam("userId") String userId,
             @RequestParam(value = "jobType", required = false) String jobType,
+            @RequestParam(value = "processingOption", required = false) String processingOption,
             @RequestParam("file") MultipartFile file) throws IOException {
 
         if (file.isEmpty()) {
@@ -48,10 +49,14 @@ public class JobController {
         }
 
         String resolvedJobType = (jobType == null || jobType.isBlank()) ? "TXT_TO_PDF" : jobType;
+        if ("VIDEO_COMPRESS".equalsIgnoreCase(resolvedJobType)
+                && !java.util.Set.of("balanced", "quality", "lossless", "lossy", "720p", "480p", "400p").contains(processingOption)) {
+            return ResponseEntity.badRequest().build();
+        }
         String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
         JobResponse response;
         try (InputStream input = file.getInputStream()) {
-            response = jobService.createJob(userId, input, file.getSize(), file.getOriginalFilename(), contentType, resolvedJobType);
+            response = jobService.createJob(userId, input, file.getSize(), file.getOriginalFilename(), contentType, resolvedJobType, processingOption);
         }
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }

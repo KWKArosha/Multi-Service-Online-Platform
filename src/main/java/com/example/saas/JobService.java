@@ -37,6 +37,11 @@ public class JobService {
 
     @Transactional
     public JobResponse createJob(String userId, InputStream input, long size, String fileName, String contentType, String jobType) {
+        return createJob(userId, input, size, fileName, contentType, jobType, null);
+    }
+
+    @Transactional
+    public JobResponse createJob(String userId, InputStream input, long size, String fileName, String contentType, String jobType, String processingOption) {
         Job job = new Job();
         String id = UUID.randomUUID().toString();
         String safeName = fileName == null || fileName.isBlank() ? "input.bin" : fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
@@ -46,6 +51,7 @@ public class JobService {
         job.setInputFileName(safeName);
         job.setInputContentType(contentType == null || contentType.isBlank() ? "application/octet-stream" : contentType);
         job.setJobType(jobType);
+        job.setProcessingOption(processingOption);
         job.setStatus(JobStatus.QUEUED);
         job.setCreatedAt(Instant.now());
         minioService.putObject(job.getInputLocation(), input, size, job.getInputContentType());
