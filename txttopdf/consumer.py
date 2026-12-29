@@ -73,8 +73,6 @@ def main() -> None:
                     """)
                     job = cur.fetchone()
                 if not job:
-                    conn.close()
-                    conn = None
                     time.sleep(1)
                     continue
                 job_id, input_key, input_name = job
