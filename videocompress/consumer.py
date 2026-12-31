@@ -26,8 +26,8 @@ def ffmpeg_args(option: str, source: Path, output: Path) -> list[str]:
               "-map", "0:v:0", "-map", "0:a?"]
     if option == "lossless":
         return common + ["-c:v", "libx264", "-qp", "0", "-preset", "veryslow", "-c:a", "copy", str(output)]
-    if option in {"720p", "480p", "400p"}:
-        height = int(option[:-1])
+    if option.startswith("height_"):
+        height = int(option.removeprefix("height_"))
         return common + ["-vf", f"scale=-2:min({height}\\,ih)", "-c:v", "libx264",
                          "-preset", "medium", "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(output)]
     crf, preset = {"balanced": (30, "fast"), "quality": (20, "slow"), "lossy": (26, "medium")}[option]
@@ -57,13 +57,20 @@ def main() -> None:
                     continue
                 job_id, input_key, input_name, option = job
                 try:
-                    if option not in {"balanced", "quality", "lossless", "lossy", "720p", "480p", "400p"}:
+                    if option not in {"balanced", "quality", "lossless", "lossy"} and not (
+                            option and option.startswith("height_") and option.removeprefix("height_").isdigit()):
                         raise ValueError(f"Unsupported compression option: {option}")
                     with tempfile.TemporaryDirectory() as temp_dir:
                         source = Path(temp_dir) / (input_name or "input-video")
                         extension = ".mkv" if option == "lossless" else ".mp4"
                         output = Path(temp_dir) / f"{job_id}{extension}"
                         s3.fget_object(S3_BUCKET, input_key, str(source))
+                        probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                                "-show_entries", "stream=height", "-of", "csv=p=0",
+                                                str(source)], check=True, capture_output=True, text=True)
+                        source_height = int(probe.stdout.strip().splitlines()[0])
+                        if option.startswith("height_") and int(option.removeprefix("height_")) >= source_height:
+                            raise ValueError("Requested output height must be lower than the source video height")
                         subprocess.run(ffmpeg_args(option, source, output), check=True, timeout=24 * 60 * 60)
                         output_key = f"outputs/{job_id}/{output.name}"
                         content_type = "video/x-matroska" if extension == ".mkv" else "video/mp4"

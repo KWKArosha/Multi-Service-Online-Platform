@@ -16,6 +16,11 @@ function App() {
   const [error, setError] = useState('')
   const [downloadUrl, setDownloadUrl] = useState('')
   const jobIdRef = useRef(null)
+  const metadataUrlRef = useRef(null)
+
+  useEffect(() => () => {
+    if (metadataUrlRef.current) URL.revokeObjectURL(metadataUrlRef.current)
+  }, [])
 
   useEffect(() => {
     if (!jobIdRef.current || isPolling === false) {
@@ -122,14 +127,28 @@ function App() {
     setJob(null)
     setVideoInfo(null)
     if (mode === 'video') {
+      if (metadataUrlRef.current) URL.revokeObjectURL(metadataUrlRef.current)
       const url = URL.createObjectURL(file)
+      metadataUrlRef.current = url
       const probe = document.createElement('video')
       probe.preload = 'metadata'
       probe.onloadedmetadata = () => {
-        setVideoInfo({ duration: probe.duration, width: probe.videoWidth, height: probe.videoHeight })
+        const duration = probe.duration
+        const width = probe.videoWidth
+        const height = probe.videoHeight
+        if (Number.isFinite(duration) && duration > 0 && width > 0 && height > 0) {
+          setVideoInfo({ duration, width, height, bitrateMbps: (file.size * 8) / duration / 1_000_000 })
+        } else {
+          setError('The video was selected, but its metadata could not be read. You can still upload it.')
+        }
         URL.revokeObjectURL(url)
+        if (metadataUrlRef.current === url) metadataUrlRef.current = null
       }
-      probe.onerror = () => URL.revokeObjectURL(url)
+      probe.onerror = () => {
+        setError('The video was selected, but its metadata could not be read. You can still upload it.')
+        URL.revokeObjectURL(url)
+        if (metadataUrlRef.current === url) metadataUrlRef.current = null
+      }
       probe.src = url
     }
   }
@@ -235,7 +254,8 @@ function App() {
   const estimate = (factor) => {
     if (!videoInfo?.duration) return 'Estimate unavailable until video metadata loads'
     const pixels = (videoInfo.width * videoInfo.height) / (1280 * 720)
-    const seconds = Math.max(5, videoInfo.duration * Math.max(0.25, pixels) * factor)
+    const bitrateScale = Math.max(0.7, Math.min(2, videoInfo.bitrateMbps / 12))
+    const seconds = Math.max(5, videoInfo.duration * Math.max(0.25, pixels) * factor * bitrateScale)
     return `About ${seconds < 60 ? `${Math.ceil(seconds)} sec` : `${Math.ceil(seconds / 60)} min`}`
   }
 
@@ -297,14 +317,15 @@ function App() {
                 ['quality', 'Preserve quality as much as possible', 'High quality, slower encode', 2.8],
                 ['lossless', 'Lossless compression', 'Preserves decoded video exactly; output may be larger', 5],
                 ['lossy', 'Lossy compression', 'Good size reduction with some quality loss', 0.8],
-                ...(videoInfo?.height > 720 ? [['720p', 'Reduce resolution to 720p', 'Downscale video to at most 720p', 1.2]] : []),
-                ...(videoInfo?.height > 480 ? [['480p', 'Reduce resolution to 480p', 'Downscale video to at most 480p', 0.8]] : []),
-                ...(videoInfo?.height > 400 ? [['400p', 'Reduce resolution to 400p', 'Downscale video to at most 400p', 0.65]] : []),
+                ...(videoInfo ? Array.from(new Set([0.75, 0.5, 0.375]
+                  .map((ratio) => Math.floor((videoInfo.height * ratio) / 10) * 10)
+                  .filter((height) => height >= 144 && height < videoInfo.height)))
+                  .map((height, index) => [`height_${height}`, `Reduce resolution to ${height}p`, `Downscale from ${videoInfo.height}p to ${height}p`, [1.2, 0.8, 0.65][index]]) : []),
               ].map(([value, title, detail, factor]) => <label className="compression-option" key={value}>
                 <input type="radio" name="compression-option" value={value} checked={compressionOption === value} onChange={() => setCompressionOption(value)} />
                 <span><strong>{title}</strong><small>{detail} · Estimated time: {estimate(factor)}</small></span>
               </label>)}
-              {videoInfo && <small>Source: {videoInfo.width}×{videoInfo.height}, {Math.ceil(videoInfo.duration)} seconds, {(selectedFile.size / 1024 / 1024).toFixed(1)} MB. Estimates vary with hardware and codec.</small>}
+              {videoInfo && <small>Source: {videoInfo.width}×{videoInfo.height}, {Math.ceil(videoInfo.duration)} seconds, {(selectedFile.size / 1024 / 1024).toFixed(1)} MB, about {videoInfo.bitrateMbps.toFixed(1)} Mbps. Estimates use these details and vary with hardware and codec.</small>}
             </div>}
 
             <button type="button" className="primary-button" onClick={handleUpload} disabled={!selectedFile || isUploading}>

@@ -50,7 +50,8 @@ public class JobController {
 
         String resolvedJobType = (jobType == null || jobType.isBlank()) ? "TXT_TO_PDF" : jobType;
         if ("VIDEO_COMPRESS".equalsIgnoreCase(resolvedJobType)
-                && !java.util.Set.of("balanced", "quality", "lossless", "lossy", "720p", "480p", "400p").contains(processingOption)) {
+                && !(java.util.Set.of("balanced", "quality", "lossless", "lossy").contains(processingOption)
+                    || (processingOption != null && processingOption.matches("height_[0-9]{3,4}")))) {
             return ResponseEntity.badRequest().build();
         }
         String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();

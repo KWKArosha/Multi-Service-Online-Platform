@@ -1,6 +1,10 @@
 spring:
   application:
     name: saas-local-api
+  servlet:
+    multipart:
+      max-file-size: 2GB
+      max-request-size: 2GB
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/saas_db}
     username: ${SPRING_DATASOURCE_USERNAME:saas_user}
